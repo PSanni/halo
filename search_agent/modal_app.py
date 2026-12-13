@@ -355,6 +355,7 @@ def subeval(model: str, tag: str, seeds: str = "0,1,2", limit: int = 0, question
 HF_MODEL = "PSanni/Qwen3-4B-Instruct-2507-search-agent-halo"
 HF_DATA = "PSanni/halo-search-agent-musique"
 HF_OWNER = "PSanni"
+HF_SPACE = "PSanni/halo-search-agent"
 CARDS = HALO_IMAGE.add_local_dir(HERE / "hf", "/cards")
 
 
@@ -368,6 +369,11 @@ def hf_upload_remote(what: str) -> str:
     if who != HF_OWNER:
         raise SystemExit(f"token belongs to {who!r}, not {HF_OWNER!r}: nothing uploaded")
     done = []
+    if what == "space":  # the writeup, a public static Space (the participant's word, 2026-12-13)
+        api.create_repo(HF_SPACE, repo_type="space", space_sdk="static", private=False, exist_ok=True)
+        for f in ("README.md", "index.html"):
+            api.upload_file(path_or_fileobj=f"/cards/space/{f}", path_in_repo=f, repo_id=HF_SPACE, repo_type="space")
+        done.append(f"space https://huggingface.co/spaces/{HF_SPACE}")
     if what == "public":  # the participant's word, 2026-12-13
         api.update_repo_settings(HF_MODEL, private=False, repo_type="model")
         api.update_repo_settings(HF_DATA, private=False, repo_type="dataset")
@@ -401,5 +407,5 @@ def hf_upload_remote(what: str) -> str:
 
 @app.local_entrypoint()
 def hf_upload(what: str = "all") -> None:
-    """modal run search_agent/modal_app.py::hf_upload --what all|model|data|cards|public  (creates PRIVATE repos)"""
+    """modal run search_agent/modal_app.py::hf_upload --what all|model|data|cards|public|space  (creates PRIVATE repos)"""
     print(hf_upload_remote.remote(what))
