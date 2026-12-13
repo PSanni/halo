@@ -1,0 +1,82 @@
+# Environmental GRPO: Qwen3-4B-Instruct-2507, full fine-tune, agentic retrieval on MuSiQue.
+# The settings follow the project's v2 pipeline (train_v2.md): 32 questions x 8 rollouts per round, CISPO,
+# no KL, gradient clip 1.0, flat groups dropped, objective (NDCG / F2 / Recall@k) and prompt variant drawn
+# per group, 2,048 tokens per turn, 10 harness turns, temperature 1.0. Changes for full FT: LR 2e-6
+# (v2 used LoRA at 1e-5; full FT needs ~10x less), 4 optimizer updates per round of 256 episodes.
+#
+# Launch (search_agent/modal_app.py does this on 2 GPUs): retrieval service + vLLM on GPU 1, then
+#   CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 search_agent/train_search.py <this config>
+
+# --- Model ---
+model_name_or_path: /mnt/halo/checkpoints/halo-ft-4b-lr1e6-from10-001/checkpoint-30   # global step 40
+attn_implementation: flash_attention_2
+use_peft: false
+gradient_checkpointing: true
+
+# --- Environment ---
+environment_type: search_agent
+max_turns: 12                  # guard only: the harness ends every episode by turn 10 (+1 last-turn retry)
+environment_kwargs:
+  service_url: "http://127.0.0.1:8765"
+  harness_max_turns: 10
+rewards:
+  - source: environment        # objective score in [0, 1] + format (0.1) and length shaping from the harness
+
+# --- Rollouts ---
+rollout_actor_budget: 32
+max_concurrent_rollouts: 64     # per round; with prefetch two rounds (~128 episodes) share vLLM's ~790k-token KV cache. At the
+                                # default (a whole 256-episode round) step 6 ran 255 requests at 99% KV, prefix-cache hits fell
+                                # from 70% to 15% and vLLM spent its time re-prefilling evicted contexts
+rollout_server_url: "http://localhost:8000"
+rollout_connection_timeout: 300.0
+request_timeout: 600.0
+episode_timeout: 3000.0
+rollout_temperature: 1.0
+rollout_top_p: 1.0
+rollout_max_tokens: 2048       # per turn, as in v2
+max_train_row_tokens: 16384
+enable_prefetch: true          # next round rolls out while this one trains (one step stale, IS-corrected)
+
+# --- Dataset (search_agent/make_hop_mix.py: 25% 2-hop, 45% 3-hop, 30% 4-hop, unseen in runs 1-2) ---
+dataset:
+- /mnt/halo/data/search_train_h34/train.jsonl
+test_size: 0.01
+context_fields: [qid, target_docs, objective, prompt_variant]
+max_prompt_length: null
+
+# --- GRPO ---
+num_generations: 8
+loss_type: cispo
+epsilon_high: 4.0
+beta: 0.0
+num_iterations: 1
+scale_rewards: group
+drop_degenerate_groups: true
+use_chunked_grpo_logprobs: true
+
+# --- Training ---
+per_device_train_batch_size: 1
+packed_microbatch_tokens: 32768
+gradient_accumulation_steps: 256   # = steps_per_generation: packing makes one round one optimizer step (32 groups x 8)
+steps_per_generation: 256         # 256 episodes (32 questions x 8) per rollout round, one update per round
+max_steps: 70                      # run 2 steps 31-70 = global steps 41-80
+learning_rate: 1.0e-06            # as run 2; 4e-6 brought the out-of-turns habit by global step 20
+adam_beta1: 0.95                  # betas 0.95/0.95, weight decay 0
+adam_beta2: 0.95
+weight_decay: 0.0
+lr_scheduler_type: constant
+warmup_steps: 0
+max_grad_norm: 1.0
+
+# --- Output ---
+output_dir: /mnt/halo/checkpoints/halo-ft-4b-lr1e6-from10-001   # continues run 2 in place
+save_strategy: steps
+save_steps: 10                     # a stopped run resumes losing at most 10 steps (user, 2026-12-09)
+save_total_limit: null         # keep every checkpoint for held-out evals
+save_only_model: false
+eval_strategy: "no"
+logging_steps: 1
+logging_first_step: true
+report_to: wandb
+run_name: halo-ft-4b-lr1e6-from10-001
+save_completions: true
