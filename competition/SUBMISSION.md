@@ -54,6 +54,8 @@ Serve the model to score on port 8000 first, in the public `halo:vllm-0.32.0-1.3
 
 Measured on one corpus (MuSiQue paragraphs) with one retriever; transfer to other corpora was not measured here. The agent reports documents, not answers, so answer accuracy is not measured. One training seed; the three repeats are eval seeds. Training rollouts used temperature 1.0, the eval 0.7. The 769 eval questions were scored during training and guided the choice of checkpoint, learning rate and question mix; the model never trained on them. On 1,306 validation questions nothing had touched (one seed), the gain holds: 0.3746 → 0.5737.
 
+Trajectories are not attached: the only Claude Code session used for this work also holds private material from unrelated work on the same machine, which cannot be safely redacted.
+
 ## Acknowledgment
 
 <!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
