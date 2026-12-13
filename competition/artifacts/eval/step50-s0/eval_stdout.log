@@ -1,0 +1,31 @@
+{"model": "search", "seed": 0, "n_episodes": 769, "n_graded": 769, "generation_errors": 0, "ndcg": 0.5964, "reward": 0.6847}
+
+--- stderr ---
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+2026-12-12 11:41:40,264 INFO Loading dataset from local file: /mnt/halo/data/search_eval/eval/musique_769.jsonl
+2026-12-12 11:41:40,585 INFO HTTP Request: HEAD https://s3.amazonaws.com/datasets.huggingface.co/datasets/datasets/json/json.py "HTTP/1.1 200 OK"
+2026-12-12 11:41:41,788 INFO Loaded 769 examples from /mnt/halo/data/search_eval/eval/musique_769.jsonl
+2026-12-12 11:41:52,998 INFO Retrying request to /chat/completions in 0.458665 seconds
+2026-12-12 11:42:10,213 INFO Retrying request to /chat/completions in 0.380710 seconds
+2026-12-12 11:42:22,278 INFO Retrying request to /chat/completions in 0.442413 seconds
+2026-12-12 11:42:38,151 INFO Retrying request to /chat/completions in 0.492274 seconds
+2026-12-12 11:43:24,989 INFO Retrying request to /chat/completions in 0.429363 seconds
+2026-12-12 11:43:25,908 INFO Retrying request to /chat/completions in 0.480005 seconds
+2026-12-12 11:43:32,261 INFO Retrying request to /chat/completions in 0.472097 seconds
+2026-12-12 11:43:34,965 INFO Retrying request to /chat/completions in 0.384908 seconds
+2026-12-12 11:43:34,992 INFO Retrying request to /chat/completions in 0.494227 seconds
+2026-12-12 11:44:18,665 INFO Retrying request to /chat/completions in 0.443090 seconds
+2026-12-12 11:44:27,843 INFO Retrying request to /chat/completions in 0.495385 seconds
+2026-12-12 11:44:30,346 INFO Retrying request to /chat/completions in 0.451973 seconds
+2026-12-12 11:44:54,379 INFO Retrying request to /chat/completions in 0.380819 seconds
+2026-12-12 11:47:16,439 INFO Retrying request to /chat/completions in 0.440224 seconds
+2026-12-12 11:47:45,692 INFO Retrying request to /chat/completions in 0.387994 seconds
+2026-12-12 11:49:53,408 INFO Retrying request to /chat/completions in 0.464711 seconds
+2026-12-12 11:50:17,940 INFO Retrying request to /chat/completions in 0.406147 seconds
+2026-12-12 11:51:09,392 INFO 
+search_agent on /mnt/halo/data/search_eval/eval/musique_769.jsonl (769 examples × 1 samples)
+overall: n=769  mean_reward=0.685  success@1=0.293  invalid=0  generation_errors=0
+trajectory: mean_turns=6.67  used_tools=0%  mean_tool_calls=0.00  mean_completion_tokens=2027  length_capped=1%  empty_turns=0%
+2026-12-12 11:51:09,632 INFO Wrote per-example results to /tmp/step50-s0/results.json
+2026-12-12 11:51:09,724 INFO Wrote 769 trajectories to /tmp/step50-s0/trajectories.jsonl

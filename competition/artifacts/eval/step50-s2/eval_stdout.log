@@ -1,0 +1,29 @@
+{"model": "search", "seed": 2, "n_episodes": 769, "n_graded": 769, "generation_errors": 0, "ndcg": 0.6058, "reward": 0.69}
+
+--- stderr ---
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+2026-12-13 17:10:36,678 INFO Loading dataset from local file: /mnt/halo/data/search_eval/eval/musique_769.jsonl
+2026-12-13 17:10:36,957 INFO HTTP Request: HEAD https://s3.amazonaws.com/datasets.huggingface.co/datasets/datasets/json/json.py "HTTP/1.1 200 OK"
+2026-12-13 17:10:37,313 INFO Loaded 769 examples from /mnt/halo/data/search_eval/eval/musique_769.jsonl
+2026-12-13 17:11:56,084 INFO Retrying request to /chat/completions in 0.406215 seconds
+2026-12-13 17:12:04,239 INFO Retrying request to /chat/completions in 0.461696 seconds
+2026-12-13 17:12:11,893 INFO Retrying request to /chat/completions in 0.439028 seconds
+2026-12-13 17:12:20,379 INFO Retrying request to /chat/completions in 0.439078 seconds
+2026-12-13 17:12:48,621 INFO Retrying request to /chat/completions in 0.492052 seconds
+2026-12-13 17:13:21,798 INFO Retrying request to /chat/completions in 0.422890 seconds
+2026-12-13 17:13:44,833 INFO Retrying request to /chat/completions in 0.380894 seconds
+2026-12-13 17:15:22,336 INFO Retrying request to /chat/completions in 0.432690 seconds
+2026-12-13 17:15:22,357 INFO Retrying request to /chat/completions in 0.447340 seconds
+2026-12-13 17:16:07,292 INFO Retrying request to /chat/completions in 0.465880 seconds
+2026-12-13 17:17:08,253 INFO Retrying request to /chat/completions in 0.446547 seconds
+2026-12-13 17:17:46,582 INFO Retrying request to /chat/completions in 0.416437 seconds
+2026-12-13 17:18:18,322 INFO Retrying request to /chat/completions in 0.388997 seconds
+2026-12-13 17:18:41,444 INFO Retrying request to /chat/completions in 0.484099 seconds
+2026-12-13 17:19:16,741 INFO Retrying request to /chat/completions in 0.472282 seconds
+2026-12-13 17:20:20,277 INFO 
+search_agent on /mnt/halo/data/search_eval/eval/musique_769.jsonl (769 examples × 1 samples)
+overall: n=769  mean_reward=0.690  success@1=0.282  invalid=0  generation_errors=0
+trajectory: mean_turns=6.58  used_tools=0%  mean_tool_calls=0.00  mean_completion_tokens=2033  length_capped=1%  empty_turns=0%
+2026-12-13 17:20:20,480 INFO Wrote per-example results to /tmp/step50-s2/results.json
+2026-12-13 17:20:20,563 INFO Wrote 769 trajectories to /tmp/step50-s2/trajectories.jsonl

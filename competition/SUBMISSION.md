@@ -24,11 +24,11 @@ A new Halo environment, `search_agent` (`search_agent/env.py`), trains Qwen3-4B-
 <!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
 count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
 
-NDCG of the reported ranking against the gold paragraphs, on 769 held-out MuSiQue validation questions (2 to 4 hops): **0.4032 for the base model, 0.6004 for ours**, mean of 3 eval seeds each. Each model was served on one H100 with vLLM 0.32.0. The eval used temperature 0.7, top_p 1.0, max_tokens 2048 and 10 turns. Training seed 42.
+NDCG of the reported ranking against the gold paragraphs, on 769 held-out MuSiQue validation questions (2 to 4 hops): **0.4033 for the base model, 0.6003 for ours**, mean of 3 eval seeds each. Each model was served on one H100 with vLLM 0.32.0. The eval used temperature 0.7, top_p 1.0, max_tokens 2048 and 10 turns. Training seed 42. Rounded to 4 decimals against us; per-episode scores and logs are under `competition/artifacts/`.
 
-- eval seed 0: 0.4044 → 0.5964
-- eval seed 1: 0.4024 → 0.5989
-- eval seed 2: 0.4029 → 0.6058
+- eval seed 0: 0.4045 → 0.5964
+- eval seed 1: 0.4024 → 0.5988
+- eval seed 2: 0.4030 → 0.6058
 
 ## How to reproduce
 

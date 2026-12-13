@@ -367,6 +367,11 @@ def hf_upload_remote(what: str) -> str:
     if who != HF_OWNER:
         raise SystemExit(f"token belongs to {who!r}, not {HF_OWNER!r}: nothing uploaded")
     done = []
+    if what == "cards":  # README only, both repos
+        api.upload_file(path_or_fileobj="/cards/model_card.md", path_in_repo="README.md", repo_id=HF_MODEL)
+        api.upload_file(path_or_fileobj="/cards/dataset_card.md", path_in_repo="README.md", repo_id=HF_DATA,
+                        repo_type="dataset")
+        done.append("cards updated")
     if what in ("model", "all"):
         api.create_repo(HF_MODEL, repo_type="model", private=True, exist_ok=True)
         files = ["config.json", "generation_config.json", "model.safetensors", "tokenizer.json",
@@ -391,5 +396,5 @@ def hf_upload_remote(what: str) -> str:
 
 @app.local_entrypoint()
 def hf_upload(what: str = "all") -> None:
-    """modal run search_agent/modal_app.py::hf_upload --what all|model|data  (creates PRIVATE repos)"""
+    """modal run search_agent/modal_app.py::hf_upload --what all|model|data|cards  (creates PRIVATE repos)"""
     print(hf_upload_remote.remote(what))

@@ -30,8 +30,8 @@ supporting paragraphs (NDCG, F2 or recall@k, drawn per question) plus small form
 
 | Model | NDCG |
 |---|---|
-| Qwen3-4B-Instruct-2507 | 0.4032 |
-| this model | 0.6004 |
+| Qwen3-4B-Instruct-2507 | 0.4033 |
+| this model | 0.6003 |
 
 Temperature 0.7, top_p 1.0, max_tokens 2048 per reply, 10 turns. Training and eval share no question.
 

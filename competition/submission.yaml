@@ -31,10 +31,10 @@ track: "ft-hf"
 partner_tracks: ["modal"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "RL-trained Qwen3-4B search agent finds multi-hop evidence: NDCG 0.403 -> 0.600 on 769 held-out MuSiQue questions"
+title: "RL-trained Qwen3-4B search agent finds multi-hop evidence: NDCG 0.4033 -> 0.6003 on 769 held-out MuSiQue questions"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "A new Halo environment, search_agent (search_agent/env.py), turns Qwen3-4B-Instruct-2507 into a retrieval agent: over up to 10 turns it searches a 100k-paragraph MuSiQue corpus (dense retrieval with Qwen3-Embedding-0.6B, served by search_agent/service.py), opens documents, and reports a ranked list of the paragraphs that answer a multi-hop question. The reward scores that ranking against the gold supporting paragraphs (NDCG, F2 or recall@k, drawn per question) plus small format and length terms. We trained it with Halo async GRPO (CISPO loss, full fine-tuning, 32 questions x 8 rollouts per step) on Modal, in three stages totalling 50 steps. On 769 held-out validation questions, scored with Halo eval_env.py through one command, NDCG rises from 0.403 to 0.600 (mean of 3 seeds each)."
+description: "A new Halo environment, search_agent (search_agent/env.py), turns Qwen3-4B-Instruct-2507 into a retrieval agent: over up to 10 turns it searches a 100k-paragraph MuSiQue corpus (dense retrieval with Qwen3-Embedding-0.6B, served by search_agent/service.py), opens documents, and reports a ranked list of the paragraphs that answer a multi-hop question. The reward scores that ranking against the gold supporting paragraphs (NDCG, F2 or recall@k, drawn per question) plus small format and length terms. We trained it with Halo async GRPO (CISPO loss, full fine-tuning, 32 questions x 8 rollouts per step) on Modal, in three stages totalling 50 steps. On 769 held-out validation questions, scored with Halo eval_env.py through one command, NDCG rises from 0.4033 to 0.6003 (mean of 3 seeds each)."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -71,19 +71,19 @@ run:
 result:
   metric: "NDCG of the reported document ranking against the gold supporting paragraphs"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "NDCG (0 to 1)"
-  baseline: 0.4032    # headline number WITHOUT your change (base commit, or the base model)
-  value: 0.6004       # the same WITH it
+  baseline: 0.4033    # headline number WITHOUT your change (base commit, or the base model)
+  value: 0.6003       # the same WITH it
   repeats: 3     # how many times you measured each side. At least 3.
   seed: 42
-  conditions: "769 held-out MuSiQue validation questions (2-4 hops), one H100 serving each model with vLLM 0.32.0 (public halo:vllm-0.32.0-1.3.1 image, --served-model-name search --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser hermes); eval_env.py under --training_config search_agent/grpo_search_qwen3_4b_full.yaml, temperature 0.7, top_p 1.0, max_tokens 2048, 10 turns, eval seeds 0, 1, 2; unanswered or ungraded episodes count as 0. Training seed 42 (the default; the configs set none)."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "769 held-out MuSiQue validation questions (2-4 hops), one H100 serving each model with vLLM 0.32.0 (public halo:vllm-0.32.0-1.3.1 image, --served-model-name search --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser hermes); eval_env.py under --training_config search_agent/grpo_search_qwen3_4b_full.yaml, temperature 0.7, top_p 1.0, max_tokens 2048, 10 turns, eval seeds 0, 1, 2; unanswered or ungraded episodes count as 0. Numbers are rounded to 4 decimals against us (base up, ours down) from the exact means 0.403253 and 0.600367; per-episode scores are in competition/artifacts/eval/episode_scores.jsonl. Training seed 42 (the default; the configs set none)."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:
-  - {label: "eval seed 0", baseline: 0.4044, value: 0.5964}
-  - {label: "eval seed 1", baseline: 0.4024, value: 0.5989}
-  - {label: "eval seed 2", baseline: 0.4029, value: 0.6058}
+  - {label: "eval seed 0", baseline: 0.4045, value: 0.5964}
+  - {label: "eval seed 1", baseline: 0.4024, value: 0.5988}
+  - {label: "eval seed 2", baseline: 0.4030, value: 0.6058}
   # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
 
 # ------------------------------------------------------------------------------------------------------------
@@ -164,7 +164,17 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
+artifacts:
+- "competition/artifacts/eval/episode_scores.jsonl"
+- "competition/artifacts/eval/base-s0"
+- "competition/artifacts/eval/base-s1"
+- "competition/artifacts/eval/base-s2"
+- "competition/artifacts/eval/step50-s0"
+- "competition/artifacts/eval/step50-s1"
+- "competition/artifacts/eval/step50-s2"
+- "competition/artifacts/train/stage1_run.log"
+- "competition/artifacts/train/stage2_3_run.log"
+# paths with logs, traces or profiles
 agents:
 - {name: "Claude Code", model: "claude-opus-5-5"}
 # coding agents used: - {name: "Claude Code", model: "..."}

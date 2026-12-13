@@ -1,0 +1,5 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights:  15%|█▍        | 45/310 [00:00<00:00, 448.12it/s]Loading weights:  33%|███▎      | 103/310 [00:00<00:00, 496.44it/s]Loading weights:  53%|█████▎    | 165/310 [00:00<00:00, 543.24it/s]Loading weights:  71%|███████   | 220/310 [00:00<00:00, 545.21it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 618.11it/s]
+This model was loaded in torch.bfloat16 on CPU. Depending on your CPU, inference may be significantly slower than with torch.float32. Consider comparing inference speeds by loading with `model_kwargs={"dtype": torch.float32}`.
+Harness v2: corpora=['musique_full'] tools=both
+search service on 127.0.0.1:8765

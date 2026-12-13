@@ -1,0 +1,9 @@
+{
+ "model": "search",
+ "seed": 2,
+ "n_episodes": 769,
+ "n_graded": 769,
+ "generation_errors": 0,
+ "ndcg": 0.4029,
+ "reward": 0.4597
+}

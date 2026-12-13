@@ -1,0 +1,14 @@
+{"model": "search", "seed": 0, "n_episodes": 769, "n_graded": 769, "generation_errors": 0, "ndcg": 0.4044, "reward": 0.4505}
+
+--- stderr ---
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+2026-12-12 11:42:04,604 INFO Loading dataset from local file: /mnt/halo/data/search_eval/eval/musique_769.jsonl
+2026-12-12 11:42:04,941 INFO HTTP Request: HEAD https://s3.amazonaws.com/datasets.huggingface.co/datasets/datasets/json/json.py "HTTP/1.1 200 OK"
+2026-12-12 11:42:06,176 INFO Loaded 769 examples from /mnt/halo/data/search_eval/eval/musique_769.jsonl
+2026-12-12 11:44:26,189 INFO 
+search_agent on /mnt/halo/data/search_eval/eval/musique_769.jsonl (769 examples × 1 samples)
+overall: n=769  mean_reward=0.450  success@1=0.134  invalid=0  generation_errors=0
+trajectory: mean_turns=3.03  used_tools=0%  mean_tool_calls=0.00  mean_completion_tokens=895  length_capped=1%  empty_turns=0%
+2026-12-12 11:44:26,316 INFO Wrote per-example results to /tmp/base-s0/results.json
+2026-12-12 11:44:26,374 INFO Wrote 769 trajectories to /tmp/base-s0/trajectories.jsonl
