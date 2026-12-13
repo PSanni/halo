@@ -116,7 +116,7 @@ finetune:
   generated_with: []    # models that generated the data, each as "<service>: <model>"
   eval_command: "python search_agent/eval_search.py --base_url http://localhost:8000/v1 --model search --seed 0 --data PSanni/halo-search-agent-musique --out /tmp/halo-search-eval"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "PSanni/halo-search-agent-musique"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  post: "https://x.com/sunny_p_dr/status/2132185221214687735"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
