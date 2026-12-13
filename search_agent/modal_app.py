@@ -371,8 +371,7 @@ def hf_upload_remote(what: str) -> str:
     done = []
     if what == "space":  # the writeup, a public static Space (the participant's word, 2026-12-13)
         api.create_repo(HF_SPACE, repo_type="space", space_sdk="static", private=False, exist_ok=True)
-        for f in ("README.md", "index.html"):
-            api.upload_file(path_or_fileobj=f"/cards/space/{f}", path_in_repo=f, repo_id=HF_SPACE, repo_type="space")
+        api.upload_folder(folder_path="/cards/space", repo_id=HF_SPACE, repo_type="space")  # page, README, fig/
         done.append(f"space https://huggingface.co/spaces/{HF_SPACE}")
     if what == "public":  # the participant's word, 2026-12-13
         api.update_repo_settings(HF_MODEL, private=False, repo_type="model")

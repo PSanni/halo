@@ -2,68 +2,192 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teaching a 4B model to search with Halo</title>
 <style>
-body{max-width:820px;margin:2rem auto;padding:0 1rem;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1f2328}
-h1{font-size:1.9rem} h2{margin-top:2rem;border-bottom:1px solid #d0d7de;padding-bottom:.3rem}
-table{border-collapse:collapse;margin:1rem 0} th,td{border:1px solid #d0d7de;padding:.35rem .7rem;text-align:left}
-code{background:#f6f8fa;padding:.1rem .3rem;border-radius:4px;font-size:.9em} pre{background:#f6f8fa;padding:1rem;overflow-x:auto;border-radius:6px} pre code{padding:0}
+body{max-width:880px;margin:2rem auto;padding:0 1rem;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1f2328}
+h1{font-size:1.9rem} h2{margin-top:2.2rem;border-bottom:1px solid #d0d7de;padding-bottom:.3rem} h3{margin-top:1.8rem}
+table{border-collapse:collapse;margin:1rem 0;font-size:.93rem} th,td{border:1px solid #d0d7de;padding:.35rem .7rem;text-align:left;vertical-align:top}
+code{background:#f6f8fa;padding:.1rem .3rem;border-radius:4px;font-size:.88em} pre{background:#f6f8fa;padding:1rem;overflow-x:auto;border-radius:6px} pre code{padding:0}
+img{max-width:100%;height:auto;display:block;margin:1rem 0} blockquote{margin:1rem 0;padding:.2rem 1rem;border-left:4px solid #d0d7de;color:#444}
 a{color:#0969da}
 </style></head><body>
 <h1>Teaching a 4B model to search with Halo</h1>
 <p>Team lead: @PSanni</p>
 <p>Track: <code>ft-hf</code> (Qwen/Qwen3-4B-Instruct-2507). Best-use track: Modal.</p>
-<h2>What and why</h2>
-<p>Retrieval for multi-hop questions fails when one search is not enough: the second paragraph you need is only
-findable once you have read the first. We trained Qwen3-4B-Instruct-2507 to work as a search agent: it searches
-a corpus over several turns, reads documents, and reports a ranked list of the paragraphs that answer the question.
-The model is scored on that ranking, not on an answer, so it is useful as the retrieval step in front of any reader.</p>
-<h2>Method</h2>
+<p><strong>In one line:</strong> 50 steps of reinforcement learning in Halo, with no supervised data, turn Qwen3-4B-Instruct-2507 into
+a search agent that finds the evidence for multi-hop questions: NDCG <strong>0.4033 → 0.6003</strong> on 769 held-out MuSiQue
+questions (3 seeds each), and <strong>0.3746 → 0.5737</strong> on 1,306 questions no part of the work had touched.</p>
+<h2>1. The task</h2>
+<p>Many questions need more than one search. "Who owns the record label of the performer of <em>Please Remember Me</em>?" can
+only be answered by finding the song, then its performer, then the performer's label, then the label's owner. Each
+document says where to look next, and none of them can be found from the question alone.</p>
+<p>We train the model to do this retrieval step, not to answer. Over up to 10 turns it calls <code>semantic_search</code>,
+<code>lexical_search</code> and <code>read</code> on a corpus of about 100,000 MuSiQue paragraphs, then calls <code>report</code> with a ranked list of
+the paragraphs that answer the question. It is scored by how well that ranking matches the gold supporting paragraphs
+(NDCG). A model that does this well can sit in front of any reader model.</p>
+<h2>2. What we built in Halo</h2>
 <ul>
-<li><strong>Environment.</strong> A new Halo environment, <code>search_agent</code> (<code>search_agent/env.py</code>), talks to a local search service
-  (<code>search_agent/service.py</code>). The agent has <code>search</code>, <code>read</code> and <code>report</code> tools and at most 10 turns. Search is
-  dense retrieval over about 100k MuSiQue paragraphs, embedded with Qwen3-Embedding-0.6B in a FAISS index.</li>
-<li><strong>Reward.</strong> The reported ranking is scored against the gold supporting paragraphs. Each training question draws
-  one objective (NDCG, F2 or recall@k) and one of several system-prompt variants, plus small format and length terms.</li>
-<li><strong>Training.</strong> Halo async GRPO with the CISPO loss, full fine-tuning, no SFT. Each step is 32 questions x 8
-  rollouts, rollout temperature 1.0, 2048 tokens per reply. Three stages, 50 steps in all:</li>
-<li><code>grpo_search_qwen3_4b_full.yaml</code>, lr 4e-6, from the base model; checkpoint 10 kept.</li>
-<li>The same config from that checkpoint at lr 1e-6 with a fresh optimizer, steps 11 to 40.</li>
-<li>A resume of stage 2 at its step 30 on a new mix of unseen training questions (25/45/30 percent 2/3/4-hop,
-     <code>grpo_search_qwen3_4b_hop34.yaml</code>), steps 41 to 50.</li>
-<li><strong>Data.</strong> 9,600 training questions from MuSiQue's train split; the eval uses 769 questions from its validation
-  split. They share no question and no MuSiQue sub-question.</li>
+<li><strong>A Halo environment, <code>search_agent</code></strong> (<code>search_agent/env.py</code>). Each episode opens a session on a local search
+  service, sends every model turn to it, and closes with a grade. Halo's own episode loop, rollout parser and
+  <code>eval_env.py</code> drive it, in training and in evaluation alike.</li>
+<li><strong>A search service</strong> (<code>search_agent/service.py</code>). It holds the corpus, a FAISS index of
+  <a href="https://huggingface.co/Qwen/Qwen3-Embedding-0.6B">Qwen3-Embedding-0.6B</a> vectors and a BM25 index, runs the tool
+  calls, hides document ids behind salted short ids (so the model cannot guess them), and computes the reward.</li>
+<li><strong>The reward.</strong> The reported ranking is scored against the gold paragraphs. Each training question draws one
+  objective, NDCG, F2 or recall@k, and the prompt tells the model which one, so it learns to read the objective
+  instead of one fixed habit. A small format term (0.1) and a length term are added. Each question also draws one of
+  several system-prompt variants, so the model does not overfit to one wording.</li>
+<li><strong>Training.</strong> Halo async GRPO with the CISPO loss and full fine-tuning; no supervised warm-up. Each step is 32
+  questions × 8 rollouts, rollout temperature 1.0, 2048 tokens per reply, constant learning rate, Adam betas 0.95/0.95,
+  no weight decay.</li>
+<li><strong>Data.</strong> 9,600 training questions from MuSiQue's train split (2 to 4 hops). The eval questions come from its
+  validation split; the two share no question and no MuSiQue sub-question.</li>
 </ul>
-<h2>Results</h2>
-<p>769 held-out MuSiQue validation questions, NDCG of the reported ranking, mean of 3 eval seeds, temperature 0.7,
-scored with Halo's <code>eval_env.py</code> through one command:</p>
+<h2>3. What went wrong, and what we did about it</h2>
+<p>Ranked by how much each one mattered to the result.</p>
+<h3>Problem 1 (the main one): the base model barely searches, and guesses the chain from memory</h3>
+<p>Before training, Qwen3-4B-Instruct-2507 makes 2.2 searches per question on average, and <strong>13% of its reports come
+without a single search</strong>. On multi-hop questions it fills the missing links from its own memory instead of looking
+them up, so it reports documents about the wrong entities.</p>
+<p><img alt="Searches per episode" src="fig/searches.png" /></p>
+<p>A real example from the eval (a 3-hop question, seed 0 of both runs):</p>
+<blockquote>
+<p><strong>Who is the owner of the record label of the Please Remember Me performer?</strong> (gold answer: Warner Music Group)</p>
+</blockquote>
 <table>
 <thead>
 <tr>
-<th>Model</th>
-<th>NDCG</th>
+<th>Turn</th>
+<th>Base model (NDCG 0.00)</th>
+<th>After training (NDCG 1.00)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>lexical_search("Please Remember Me performer")</code>: finds the song's page, which names Rodney Crowell</td>
+<td><code>semantic_search("Please Remember Me performer")</code>: finds the same page</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Ignores it and assumes from memory a Beatles song on Capitol Records: <code>lexical_search("Capitol Records owner")</code></td>
+<td>Notes that the song is Rodney Crowell's and searches once more to be sure</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>semantic_search("who owns Capitol Records")</code>: pages about Sony Music</td>
+<td><code>semantic_search("Rodney Crowell record label")</code>: finds his album <em>Ain't Living Long Like This</em>, released by Warner Bros. Records</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Reports a Beatles page and a Sony page. Neither is gold, and the song's page it had found is left out</td>
+<td><code>semantic_search("Warner Bros. Records owner")</code>: finds the Warner Records page</td>
+</tr>
+<tr>
+<td>5</td>
+<td></td>
+<td>Checks the label once more</td>
+</tr>
+<tr>
+<td>6-8</td>
+<td></td>
+<td><code>read</code>s the three candidate documents</td>
+</tr>
+<tr>
+<td>9</td>
+<td></td>
+<td>Reports the song, the album and Warner Records: all three gold paragraphs</td>
+</tr>
+</tbody>
+</table>
+<p>Reinforcement learning fixed this without any example traces. After training the model searches 5.8 times per
+question, reads documents (1.1 reads per question, against 0.08), and almost never reports without searching (1 of
+2,307 episodes). It now sees 70% of the gold paragraphs (base 47%) and reports 58% (base 36%). The gain is largest
+where following the chain matters most: the 3-hop score nearly doubles.</p>
+<p><img alt="NDCG by question depth" src="fig/by_hop.png" /></p>
+<h3>Problem 2: a learning rate that looked fine for 10 steps grew a runaway habit</h3>
+<p>Our first run used a learning rate of 4e-6. (A trial at 6e-6 had been worse still: within 8 steps the tool calls per
+episode went from 3.5 to 16.5 and entropy fell from 0.42 to 0.25.) At 4e-6 the first 10 steps looked good: the
+training score rose from 0.35 to about 0.55 and the model began to search more. Then it kept going. Between steps 10
+and 20 searches per episode climbed from 4.6 to 12, entropy from 0.52 to 0.62, and up to 8.6% of episodes ran out of
+turns without reporting. On our development eval, checkpoint 20 scored below checkpoint 10 (0.458 against 0.466),
+with 23% of episodes out of turns and 28% reporting nothing.</p>
+<p><strong>What we did:</strong> we went back to checkpoint 10, before the habit, and continued at 1e-6 with a fresh optimizer, with
+an automatic brake that stops the run if the 5-step mean of out-of-turns episodes passes 3%. The habit never came back
+(out of turns stayed at 0-3%, searches steady at 5-7), and ten steps later the development eval was at <strong>0.579, +0.113
+over checkpoint 10</strong>. This restart was the biggest single improvement of the project.</p>
+<p><img alt="Training dynamics" src="fig/training.png" /></p>
+<h3>Problem 3: a plateau at about 0.59 from step 30</h3>
+<p>From step 30 the development eval stopped moving (0.596, 0.591, 0.595 at steps 30, 40, 50). We went through 9,728
+saved training rollouts and the eval traces to find out why:</p>
+<ul>
+<li><strong>The reward points the right way.</strong> Within a group of 8 attempts, the score correlates +0.59 with the share of gold
+  paragraphs the attempt saw, and extra searches at equal success cost nothing. So the reward was not telling the
+  model to stop searching early.</li>
+<li><strong>The misses are concentrated.</strong> 57% of eval questions miss at least one gold paragraph during search, and they hold
+  83% of the lost NDCG. In half of the misses the paragraph of the previous hop had already been seen, so the model had
+  the clue and did not follow it; 60% of these questions ended with two or more turns unused.</li>
+<li><strong>Some paragraphs are never found.</strong> Across 8 attempts at a question, 45% of gold paragraphs are found by all
+  attempts, 36% by some and 19% by none. That last group is 53% of all misses, and with no successful attempt there is
+  nothing for GRPO to reinforce.</li>
+<li><strong>Credit is blunt.</strong> GRPO gives one advantage to the whole episode. Turns that found a gold paragraph were pushed
+  down in 38% of cases (their episode did worse than its group), and turns that found nothing were pushed up in 48%.</li>
+<li><strong>Later searches pay less.</strong> The chance that the next search finds a new gold paragraph falls from 48% for the first
+  search to 32%, 20%, 15%, 12% and 10%, while near-repeat queries rise from 18% to 55%.</li>
+</ul>
+<p><strong>What we did:</strong> most of the remaining loss was on 3- and 4-hop questions, so stage 3 continued from step 40 on a new
+mix of 3,000 unseen questions: 25% 2-hop, 45% 3-hop, 30% 4-hop. At step 50, 3-hop questions saw more of their gold
+paragraphs (+0.032, interval +0.003 to +0.061) and 2-hop questions did not get worse, but the overall development
+score stayed at 0.595. The plateau is not solved; the diagnosis says why, and section 6 says what we would try next.</p>
+<p><img alt="Development checkpoints" src="fig/checkpoints.png" /></p>
+<p><em>Development eval: our own scoring script on the same 769 questions, one seed, used during training to compare
+checkpoints. Its base-model score (0.397) differs slightly from the submission eval (0.4033) because the scripts
+differ; every submission number on this page comes from Halo's <code>eval_env.py</code>.</em></p>
+<h3>Problem 4: running Halo's online RL with a custom environment on Modal</h3>
+<p>Halo's environment GRPO needs a vLLM rollout server next to the trainer, with NCCL weight sync between them, and the
+trainer and the server come from two different images. We put a vLLM venv inside the Halo training image, with the
+same Halo vLLM patches and the same NCCL pin that Halo's vLLM image uses, so the trainer (GPU 0) and the rollout server
+plus the search service (GPU 1) run in one Modal container with 2× H100. The search service was the next bottleneck:
+at Modal's default CPU reservation it handled about 35 searches a second, too slow for 256 rollouts searching at once;
+with 16 CPUs it handled 130-180, so the training container gets 32. A training step took 6 to 10 minutes.</p>
+<h2>4. Results</h2>
+<p>All numbers come from one command (<code>search_agent/eval_search.py</code>, which runs Halo's <code>eval_env.py</code> under the training
+config), with each model served on one H100 in the public <code>halo:vllm-0.32.0-1.3.1</code> image; temperature 0.7, top_p 1.0,
+2048 tokens per reply, 10 turns. Numbers are rounded against us.</p>
+<table>
+<thead>
+<tr>
+<th>769 held-out questions</th>
+<th>seed 0</th>
+<th>seed 1</th>
+<th>seed 2</th>
+<th>mean</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Qwen3-4B-Instruct-2507</td>
-<td>0.4033</td>
+<td>0.4045</td>
+<td>0.4024</td>
+<td>0.4030</td>
+<td><strong>0.4033</strong></td>
 </tr>
 <tr>
 <td>After 50 RL steps</td>
-<td>0.6003</td>
+<td>0.5964</td>
+<td>0.5988</td>
+<td>0.6058</td>
+<td><strong>0.6003</strong></td>
 </tr>
 </tbody>
 </table>
-<p>Per seed: 0.4045 / 0.4024 / 0.4030 for the base model, 0.5964 / 0.5988 / 0.6058 for ours. Numbers are rounded
-against us. Logs and per-question scores are in <code>competition/artifacts/</code>.</p>
-<p>How the eval set was used: we scored checkpoints on these 769 questions during training and used the scores to
-choose the checkpoint stage 2 started from and when to change the learning rate and the question mix. The model
-never trained on them, but the choices were made with them in view. So we also scored both models once on the
-1,306 other MuSiQue validation questions, which no training run, eval or decision had touched:</p>
+<p><strong>How the eval set was used.</strong> We scored checkpoints on these 769 questions during training and used the scores to
+choose the checkpoint stage 2 started from, and when to change the learning rate and the question mix. The model never
+trained on them, but the choices were made with them in view. So we also scored both models once on the 1,306 other
+MuSiQue validation questions, which no training run, eval or decision had touched:</p>
 <table>
 <thead>
 <tr>
-<th>Model</th>
-<th>NDCG, 1,306 untouched questions (seed 0)</th>
+<th>1,306 untouched questions (seed 0)</th>
+<th>NDCG</th>
 </tr>
 </thead>
 <tbody>
@@ -77,9 +201,30 @@ never trained on them, but the choices were made with them in view. So we also s
 </tr>
 </tbody>
 </table>
-<p>The gain, +0.199 (paired bootstrap 95% CI +0.180 to +0.218), matches the +0.197 on the 769 set. Ours is better on
-667 of these questions, equal on 459 and worse on 180.</p>
-<h2>How to reproduce</h2>
+<p>The gain, +0.199 (paired bootstrap 95% interval +0.180 to +0.218), matches the +0.197 on the 769 set. The trained model
+is better on 667 of these questions, equal on 459 and worse on 180.</p>
+<h2>5. What we learned along the way</h2>
+<ul>
+<li><strong>The retriever caps the agent.</strong> The search service never sends Qwen3-Embedding's query instruction. With the
+  instruction and the larger <a href="https://huggingface.co/Qwen/Qwen3-Embedding-4B">Qwen3-Embedding-4B</a>, the same trained
+  model scores 0.639 on the development eval (+0.044) and the base model 0.405: the trained agent gains more from a
+  better retriever than the base model does, because the base model stops after two searches. All other numbers on
+  this page use the retriever the model was trained with.</li>
+<li><strong>Seen is not reported.</strong> The trained model sees 70% of the gold paragraphs but reports 58%: about 12 points are lost
+  at the reporting step, not in search.</li>
+<li><strong>Watch behaviour, not only the score.</strong> The learning-rate problem showed first in searches per episode, entropy and
+  out-of-turns episodes, while the training score still looked fine.</li>
+</ul>
+<h2>6. Limits and next steps</h2>
+<ul>
+<li>One corpus (MuSiQue paragraphs) and one retriever. We did not measure other corpora here.</li>
+<li>The agent reports documents, not answers, so answer accuracy is not measured.</li>
+<li>One training seed; the three repeats are eval seeds. Training rollouts used temperature 1.0, the eval 0.7.</li>
+<li>Next, from the diagnosis in problem 3: credit per turn instead of per episode, more attempts per question for the
+  hard ones (19% of gold paragraphs were found by no attempt), and training with the better retriever and its query
+  instruction.</li>
+</ul>
+<h2>7. How to reproduce</h2>
 <p>Code: the <code>work</code> branch of <a href="https://github.com/PSanni/halo">PSanni/halo</a>. Serve the model on one GPU in the public
 <code>halo:vllm-0.32.0-1.3.1</code> image:</p>
 <pre><code class="language-bash">vllm serve PSanni/Qwen3-4B-Instruct-2507-search-agent-halo --served-model-name search --max-model-len 16384 \
@@ -90,9 +235,11 @@ never trained on them, but the choices were made with them in view. So we also s
     --data PSanni/halo-search-agent-musique --out /tmp/halo-search-eval
 </code></pre>
 <p>It downloads the corpus, index and questions, starts the search service on CPU and writes <code>summary.json</code>. Serve
-<code>Qwen/Qwen3-4B-Instruct-2507</code> under the same name for the baseline. Training: <code>modal run
-search_agent/modal_app.py::train</code>, then <code>::train2_remote</code> and <code>::train3_remote</code>.</p>
-<h2>Models and data used</h2>
+<code>Qwen/Qwen3-4B-Instruct-2507</code> under the same name for the baseline. Add
+<code>--questions $PWD/competition/artifacts/eval/fresh1306_questions.jsonl</code> for the untouched set. Training:
+<code>modal run search_agent/modal_app.py::train</code>, then <code>::train2_remote</code> and <code>::train3_remote</code>. Logs and per-question
+scores are under <code>competition/artifacts/</code>.</p>
+<h2>8. Models and data used</h2>
 <table>
 <thead>
 <tr>
@@ -122,19 +269,15 @@ search_agent/modal_app.py::train</code>, then <code>::train2_remote</code> and <
 <p>Released: model <a href="https://huggingface.co/PSanni/Qwen3-4B-Instruct-2507-search-agent-halo">PSanni/Qwen3-4B-Instruct-2507-search-agent-halo</a>,
 data <a href="https://huggingface.co/datasets/PSanni/halo-search-agent-musique">PSanni/halo-search-agent-musique</a>.
 Coding agent: Claude Code (claude-opus-5-5).</p>
-<h2>Platforms used</h2>
+<h2>9. Platforms used</h2>
 <p><strong>Modal.</strong> All training and evaluation ran on Modal:</p>
 <ul>
-<li>Training: one container with 2x H100 per stage, the Halo trainer on one GPU and the vLLM rollout server plus the
+<li>Training: one container with 2× H100 per stage, the Halo trainer on one GPU and the vLLM rollout server plus the
   search service on the other, with NCCL weight sync between them. About 6 hours of wall time for the three stages
-  (about 12 H100-hours).</li>
-<li>Evaluation: one H100 running vLLM for the served model, and a 16-CPU container running the eval command and
-  the search service, connected through a Modal tunnel.</li>
+  (about 12 H100-hours); a step cost about $2.</li>
+<li>Evaluation: one H100 running vLLM for the served model, and a 16-CPU container running the eval command and the
+  search service, connected through a Modal tunnel.</li>
 <li>Storage: a Modal volume for the corpus, index, data and checkpoints.</li>
 <li>Total Modal spend: about $210 for the whole project, including runs and experiments beyond the submitted model.</li>
 </ul>
-<h2>Limits</h2>
-<p>One corpus (MuSiQue paragraphs) and one retriever; transfer to other corpora is not measured here. The agent
-reports documents, not answers, so answer accuracy is not measured. One training seed; the three repeats are eval
-seeds.</p>
 </body></html>
