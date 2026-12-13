@@ -37,17 +37,67 @@ the paragraphs that answer the question. It is scored by how well that ranking m
 - **A search service** (`search_agent/service.py`). It holds the corpus, a FAISS index of
   [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) vectors and a BM25 index, runs the tool
   calls, hides document ids behind salted short ids (so the model cannot guess them), and computes the reward.
-- **The reward.** The reported ranking is scored against the gold paragraphs. Each training question draws one
-  objective, NDCG, F2 or recall@k, and the prompt tells the model which one, so it learns to read the objective
-  instead of one fixed habit. A small format term (0.1) and a length term are added. Each question also draws one of
-  several system-prompt variants, so the model does not overfit to one wording.
+- **The reward**, scored on the reported ranking; section 3 explains it in full.
 - **Training.** Halo async GRPO with the CISPO loss and full fine-tuning; no supervised warm-up. Each step is 32
   questions × 8 rollouts, rollout temperature 1.0, 2048 tokens per reply, constant learning rate, Adam betas 0.95/0.95,
   no weight decay.
 - **Data.** 9,600 training questions from MuSiQue's train split (2 to 4 hops). The eval questions come from its
   validation split; the two share no question and no MuSiQue sub-question.
 
-## 3. What went wrong, and what we did about it
+## 3. The reward
+
+The model gets one number per episode, computed by the search service when the episode ends
+(`search_agent/vendor/reward/composite.py`):
+
+```
+reward = score(objective, reported ranking, gold paragraphs)    in [0, 1]
+       + 0.1 × format                                           0.1 if the report is a valid, non-empty list
+       + length penalty                                         NDCG objective only, ≤ 0
+```
+
+**The score.** Each training question draws one objective, and the user message names it in plain words, so the
+model is asked for different things on different questions and has to read which one:
+
+| Objective | Share of training questions | What the prompt tells the model |
+|---|---|---|
+| NDCG | 1/3 | "Rank the relevant documents first; their order matters most, and irrelevant documents above them cost you." |
+| F2 | 1/3 | "Report the relevant documents. A missing relevant document costs about four times as much as an extra irrelevant one. Order does not matter." |
+| Recall@k, k ∈ {1, 2, 5, 10, 20, 50} | 1/3, split evenly over k | "Get as many relevant documents as you can into the top k of your ranking; irrelevant ones are not penalised." |
+
+NDCG uses binary relevance: a gold paragraph at rank i adds 1/log2(i+1), divided by the best possible value, and a
+repeated id takes a slot without adding anything. We train on a mix rather than on NDCG alone because each objective
+alone teaches a habit: recall@50 rewards reporting everything, F2 rewards a complete but short list, recall@1 rewards
+putting the single best paragraph first, and NDCG rewards order. Mixing them, with the objective named in the prompt,
+teaches the model to search thoroughly and then shape the report to what is asked. The eval always asks for NDCG.
+
+**The format term** (0.1) is paid only when the episode ends with a parseable `report` holding at least one id, so
+an empty report earns nothing at all. Ids the model never saw cannot score, because the service hides real document ids
+behind salted short ids that exist only in this episode's search results.
+
+**The length penalty** applies only under NDCG, which by itself does not punish padding the list with extra
+documents after the gold ones. Past 1.5 times the number of gold paragraphs, each extra document costs
+0.3 / (number of gold paragraphs). F2 already punishes extra documents, and recall@k ignores everything after the top k.
+
+**Worked example.** A 3-hop question with gold paragraphs A, B and C; X, Y, Z and W are wrong:
+
+| Report | NDCG | F2 | Recall@1 | Recall@5 |
+|---|---|---|---|---|
+| `[A, B, C]` | 1.10 | 1.10 | 0.43 | 1.10 |
+| `[X, A, B, C]` | 0.83 | 1.04 | 0.10 | 1.10 |
+| `[A, X, B]` | 0.80 | 0.77 | 0.43 | 0.77 |
+| `[A, B, C, X, Y, Z, W]` | 0.80 | 0.89 | 0.43 | 1.10 |
+| `[A]` | 0.57 | 0.48 | 0.43 | 0.43 |
+| nothing | 0.00 | 0.00 | 0.00 | 0.00 |
+
+(Each value is the full reward, format term included, computed with the training code.)
+
+**From reward to update.** All 8 attempts at a question share the same objective and the same system-prompt variant
+(one of 36 wordings of the instructions, drawn per question, so the model does not overfit to one phrasing). Halo's
+GRPO turns the 8 rewards into advantages by subtracting the group's mean and dividing by its standard deviation, and
+groups where all 8 attempts scored the same are dropped, since they carry no signal. The policy update is CISPO
+(Halo's `loss_type: cispo`), with no KL penalty.
+
+## 4. What went wrong, and what we did about it
 
 Ranked by how much each one mattered to the result.
 
@@ -118,7 +168,7 @@ saved training rollouts and the eval traces to find out why:
 **What we did:** most of the remaining loss was on 3- and 4-hop questions, so stage 3 continued from step 40 on a new
 mix of 3,000 unseen questions: 25% 2-hop, 45% 3-hop, 30% 4-hop. At step 50, 3-hop questions saw more of their gold
 paragraphs (+0.032, interval +0.003 to +0.061) and 2-hop questions did not get worse, but the overall development
-score stayed at 0.595. The plateau is not solved; the diagnosis says why, and section 6 says what we would try next.
+score stayed at 0.595. The plateau is not solved; the diagnosis says why, and section 7 says what we would try next.
 
 ![Development checkpoints](fig/checkpoints.png)
 
@@ -135,7 +185,7 @@ plus the search service (GPU 1) run in one Modal container with 2× H100. The se
 at Modal's default CPU reservation it handled about 35 searches a second, too slow for 256 rollouts searching at once;
 with 16 CPUs it handled 130-180, so the training container gets 32. A training step took 6 to 10 minutes.
 
-## 4. Results
+## 5. Results
 
 All numbers come from one command (`search_agent/eval_search.py`, which runs Halo's `eval_env.py` under the training
 config), with each model served on one H100 in the public `halo:vllm-0.32.0-1.3.1` image; temperature 0.7, top_p 1.0,
@@ -159,7 +209,7 @@ MuSiQue validation questions, which no training run, eval or decision had touche
 The gain, +0.199 (paired bootstrap 95% interval +0.180 to +0.218), matches the +0.197 on the 769 set. The trained model
 is better on 667 of these questions, equal on 459 and worse on 180.
 
-## 5. What we learned along the way
+## 6. What we learned along the way
 
 - **The retriever caps the agent.** The search service never sends Qwen3-Embedding's query instruction. With the
   instruction and the larger [Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B), the same trained
@@ -171,16 +221,16 @@ is better on 667 of these questions, equal on 459 and worse on 180.
 - **Watch behaviour, not only the score.** The learning-rate problem showed first in searches per episode, entropy and
   out-of-turns episodes, while the training score still looked fine.
 
-## 6. Limits and next steps
+## 7. Limits and next steps
 
 - One corpus (MuSiQue paragraphs) and one retriever. We did not measure other corpora here.
 - The agent reports documents, not answers, so answer accuracy is not measured.
 - One training seed; the three repeats are eval seeds. Training rollouts used temperature 1.0, the eval 0.7.
-- Next, from the diagnosis in problem 3: credit per turn instead of per episode, more attempts per question for the
+- Next, from the diagnosis in problem 3 (section 4): credit per turn instead of per episode, more attempts per question for the
   hard ones (19% of gold paragraphs were found by no attempt), and training with the better retriever and its query
   instruction.
 
-## 7. How to reproduce
+## 8. How to reproduce
 
 Code: the `work` branch of [PSanni/halo](https://github.com/PSanni/halo). Serve the model on one GPU in the public
 `halo:vllm-0.32.0-1.3.1` image:
@@ -203,7 +253,7 @@ It downloads the corpus, index and questions, starts the search service on CPU a
 `modal run search_agent/modal_app.py::train`, then `::train2_remote` and `::train3_remote`. Logs and per-question
 scores are under `competition/artifacts/`.
 
-## 8. Models and data used
+## 9. Models and data used
 
 | What | Version |
 |---|---|
@@ -216,7 +266,7 @@ Released: model [PSanni/Qwen3-4B-Instruct-2507-search-agent-halo](https://huggin
 data [PSanni/halo-search-agent-musique](https://huggingface.co/datasets/PSanni/halo-search-agent-musique).
 Coding agent: Claude Code (claude-opus-5-5).
 
-## 9. Platforms used
+## 10. Platforms used
 
 **Modal.** All training and evaluation ran on Modal:
 
