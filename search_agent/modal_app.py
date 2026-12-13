@@ -314,10 +314,11 @@ def sub_vllm(model: str, run: str, key: str) -> None:
 
 
 @app.function(image=CHECKOUT, volumes={VOL: volume}, timeout=4 * 3600, cpu=16, memory=32768)
-def sub_eval(url: str, key: str, seed: int, out: str, limit: int = 0) -> str:
+def sub_eval(url: str, key: str, seed: int, out: str, limit: int = 0, questions: str = "eval/musique_769.jsonl") -> str:
     import subprocess as sp
     p = sp.run(["python", "search_agent/eval_search.py", "--base_url", url + "/v1", "--model", "search",
-                "--seed", str(seed), "--out", f"/tmp/{out}", "--data", EVAL_DATA, "--limit", str(limit)],
+                "--seed", str(seed), "--out", f"/tmp/{out}", "--data", EVAL_DATA, "--limit", str(limit),
+                "--questions", questions],
                cwd="/workspace", env={**os.environ, "VLLM_API_KEY": key, "HF_HOME": f"{VOL}/hf"},
                capture_output=True, text=True)
     dst = pathlib.Path(VOL, "evals", "submission", out)
@@ -329,7 +330,7 @@ def sub_eval(url: str, key: str, seed: int, out: str, limit: int = 0) -> str:
 
 
 @app.local_entrypoint()
-def subeval(model: str, tag: str, seeds: str = "0,1,2", limit: int = 0) -> None:
+def subeval(model: str, tag: str, seeds: str = "0,1,2", limit: int = 0, questions: str = "eval/musique_769.jsonl") -> None:
     """One served model, one eval per seed against it: modal run search_agent/modal_app.py::subeval --model ..."""
     import secrets
     run, key = f"{tag}-{int(time.time())}", secrets.token_hex(16)
@@ -343,7 +344,7 @@ def subeval(model: str, tag: str, seeds: str = "0,1,2", limit: int = 0) -> None:
             raise SystemExit("vLLM did not come up")
         print("vllm up", flush=True)
         for seed in map(int, seeds.split(",")):
-            print(f"seed {seed}:", sub_eval.remote(SUB[run], key, seed, f"{tag}-s{seed}", limit), flush=True)
+            print(f"seed {seed}:", sub_eval.remote(SUB[run], key, seed, f"{tag}-s{seed}", limit, questions), flush=True)
     finally:
         SUB[run + ":done"] = True
         server.get()

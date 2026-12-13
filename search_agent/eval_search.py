@@ -78,7 +78,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", required=True, help="output folder, outside the repository")
     p.add_argument("--data", required=True, help="HuggingFace dataset id of the eval data, or a local copy of it")
-    p.add_argument("--limit", type=int, default=0, help="score the first N questions only (0 = all 769)")
+    p.add_argument("--limit", type=int, default=0, help="score the first N questions only (0 = all)")
+    p.add_argument("--questions", default=QUESTIONS, help="question file inside --data")
     p.add_argument("--max_workers", type=int, default=64)
     a = p.parse_args()
 
@@ -91,7 +92,7 @@ def main() -> None:
         from scripts.environments.inference import eval_env
 
         sys.argv = ["eval_env.py", "--training_config", str(ROOT / TRAINING_CONFIG), "--env_type", "search_agent",
-                    "--dataset", str(data / QUESTIONS), "--prompt_field", "question", "--id_field", "qid",
+                    "--dataset", str(data / a.questions), "--prompt_field", "question", "--id_field", "qid",
                     "--context_fields", "target_docs", "--num_examples", str(a.limit),
                     "--base_url", a.base_url, "--model", a.model, "--temperature", "0.7", "--top_p", "1.0",
                     "--max_tokens", "2048", "--max_workers", str(a.max_workers), "--seed", str(a.seed),

@@ -1,0 +1,78 @@
+{"model": "search", "seed": 0, "n_episodes": 1306, "n_graded": 1306, "generation_errors": 0, "ndcg": 0.5738, "reward": 0.6588}
+
+--- stderr ---
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+2026-12-13 18:12:30,582 INFO Loading dataset from local file: /mnt/halo/data/search_eval/eval/musique_fresh_1306.jsonl
+2026-12-13 18:12:30,878 INFO HTTP Request: HEAD https://s3.amazonaws.com/datasets.huggingface.co/datasets/datasets/json/json.py "HTTP/1.1 200 OK"
+
+Generating train split: 0 examples [00:00, ? examples/s]
+Generating train split: 1306 examples [00:00, 90838.80 examples/s]
+2026-12-13 18:12:31,721 INFO Loaded 1306 examples from /mnt/halo/data/search_eval/eval/musique_fresh_1306.jsonl
+2026-12-13 18:13:08,966 INFO Retrying request to /chat/completions in 0.497785 seconds
+2026-12-13 18:13:16,327 INFO Retrying request to /chat/completions in 0.460906 seconds
+2026-12-13 18:13:52,741 INFO Retrying request to /chat/completions in 0.458872 seconds
+2026-12-13 18:14:24,287 INFO Retrying request to /chat/completions in 0.453609 seconds
+2026-12-13 18:14:26,537 INFO Retrying request to /chat/completions in 0.474711 seconds
+2026-12-13 18:15:12,082 INFO Retrying request to /chat/completions in 0.406739 seconds
+2026-12-13 18:15:45,929 INFO Retrying request to /chat/completions in 0.453907 seconds
+2026-12-13 18:15:46,010 INFO Retrying request to /chat/completions in 0.482513 seconds
+2026-12-13 18:16:03,802 INFO Retrying request to /chat/completions in 0.397116 seconds
+2026-12-13 18:16:03,862 INFO Retrying request to /chat/completions in 0.395544 seconds
+2026-12-13 18:16:12,848 INFO Retrying request to /chat/completions in 0.394010 seconds
+2026-12-13 18:16:21,134 INFO Retrying request to /chat/completions in 0.415439 seconds
+2026-12-13 18:16:29,608 INFO Retrying request to /chat/completions in 0.476940 seconds
+2026-12-13 18:16:29,655 INFO Retrying request to /chat/completions in 0.459558 seconds
+2026-12-13 18:16:54,710 INFO Retrying request to /chat/completions in 0.382629 seconds
+2026-12-13 18:16:54,748 INFO Retrying request to /chat/completions in 0.498719 seconds
+2026-12-13 18:16:54,828 INFO Retrying request to /chat/completions in 0.410337 seconds
+2026-12-13 18:17:29,444 INFO Retrying request to /chat/completions in 0.422858 seconds
+2026-12-13 18:17:37,475 INFO Retrying request to /chat/completions in 0.492633 seconds
+2026-12-13 18:17:37,502 INFO Retrying request to /chat/completions in 0.489727 seconds
+2026-12-13 18:17:39,110 INFO Retrying request to /chat/completions in 0.382106 seconds
+2026-12-13 18:18:02,928 INFO Retrying request to /chat/completions in 0.439455 seconds
+2026-12-13 18:18:02,929 INFO Retrying request to /chat/completions in 0.442051 seconds
+2026-12-13 18:18:22,309 INFO Retrying request to /chat/completions in 0.386179 seconds
+2026-12-13 18:18:24,499 INFO Retrying request to /chat/completions in 0.455704 seconds
+2026-12-13 18:18:47,068 INFO Retrying request to /chat/completions in 0.403034 seconds
+2026-12-13 18:19:37,209 INFO Retrying request to /chat/completions in 0.488991 seconds
+2026-12-13 18:20:52,479 INFO Retrying request to /chat/completions in 0.476129 seconds
+2026-12-13 18:21:09,550 INFO Retrying request to /chat/completions in 0.419053 seconds
+2026-12-13 18:21:17,520 INFO Retrying request to /chat/completions in 0.410030 seconds
+2026-12-13 18:21:24,980 INFO Retrying request to /chat/completions in 0.390061 seconds
+2026-12-13 18:21:30,808 INFO Retrying request to /chat/completions in 0.496056 seconds
+2026-12-13 18:21:32,567 INFO Retrying request to /chat/completions in 0.375542 seconds
+2026-12-13 18:21:41,648 INFO Retrying request to /chat/completions in 0.473516 seconds
+2026-12-13 18:21:41,664 INFO Retrying request to /chat/completions in 0.408100 seconds
+2026-12-13 18:21:58,558 INFO Retrying request to /chat/completions in 0.424626 seconds
+2026-12-13 18:22:18,931 INFO Retrying request to /chat/completions in 0.472646 seconds
+2026-12-13 18:22:36,697 INFO Retrying request to /chat/completions in 0.456362 seconds
+2026-12-13 18:22:45,183 INFO Retrying request to /chat/completions in 0.420813 seconds
+2026-12-13 18:23:11,327 INFO Retrying request to /chat/completions in 0.434998 seconds
+2026-12-13 18:23:11,411 INFO Retrying request to /chat/completions in 0.428389 seconds
+2026-12-13 18:23:19,168 INFO Retrying request to /chat/completions in 0.469021 seconds
+2026-12-13 18:23:20,148 INFO Retrying request to /chat/completions in 0.494058 seconds
+2026-12-13 18:23:57,137 INFO Retrying request to /chat/completions in 0.432130 seconds
+2026-12-13 18:23:57,146 INFO Retrying request to /chat/completions in 0.433373 seconds
+2026-12-13 18:25:33,106 INFO Retrying request to /chat/completions in 0.384441 seconds
+2026-12-13 18:25:39,950 INFO Retrying request to /chat/completions in 0.486177 seconds
+2026-12-13 18:25:54,751 INFO Retrying request to /chat/completions in 0.392780 seconds
+2026-12-13 18:27:20,530 INFO Retrying request to /chat/completions in 0.433756 seconds
+2026-12-13 18:27:28,922 INFO Retrying request to /chat/completions in 0.426895 seconds
+2026-12-13 18:27:46,701 INFO Retrying request to /chat/completions in 0.427290 seconds
+2026-12-13 18:27:55,624 INFO Retrying request to /chat/completions in 0.446002 seconds
+2026-12-13 18:28:01,787 INFO Retrying request to /chat/completions in 0.408959 seconds
+2026-12-13 18:28:01,901 INFO Retrying request to /chat/completions in 0.429234 seconds
+2026-12-13 18:28:42,871 INFO Retrying request to /chat/completions in 0.400968 seconds
+2026-12-13 18:28:42,912 INFO Retrying request to /chat/completions in 0.428597 seconds
+2026-12-13 18:29:41,946 INFO Retrying request to /chat/completions in 0.381354 seconds
+2026-12-13 18:29:55,192 INFO Retrying request to /chat/completions in 0.382850 seconds
+2026-12-13 18:30:04,032 INFO Retrying request to /chat/completions in 0.443982 seconds
+2026-12-13 18:30:04,096 INFO Retrying request to /chat/completions in 0.431835 seconds
+2026-12-13 18:30:19,957 INFO Retrying request to /chat/completions in 0.401508 seconds
+2026-12-13 18:30:35,766 INFO 
+search_agent on /mnt/halo/data/search_eval/eval/musique_fresh_1306.jsonl (1306 examples × 1 samples)
+overall: n=1306  mean_reward=0.659  success@1=0.251  invalid=0  generation_errors=0
+trajectory: mean_turns=6.74  used_tools=0%  mean_tool_calls=0.00  mean_completion_tokens=2031  length_capped=1%  empty_turns=0%
+2026-12-13 18:30:36,209 INFO Wrote per-example results to /tmp/fresh1306-step50-s0/results.json
+2026-12-13 18:30:36,388 INFO Wrote 1306 trajectories to /tmp/fresh1306-step50-s0/trajectories.jsonl
